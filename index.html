@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>오늘 저녁 뭐 먹지? 🎡</title>
+<style>
+  :root {
+    --bg: #fff7ed;
+    --card: #ffffff;
+    --ink: #2b2b2b;
+    --muted: #8a7f76;
+    --accent: #ff6b6b;
+    --accent-dark: #e94f4f;
+    --shadow: 0 10px 30px rgba(0,0,0,.12);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: "Apple SD Gothic Neo", "Malgun Gothic", "맑은 고딕", system-ui, sans-serif;
+    background: linear-gradient(160deg, #fff7ed 0%, #ffe8d6 100%);
+    color: var(--ink);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    padding: 24px 16px;
+  }
+  .app {
+    width: 100%;
+    max-width: 560px;
+  }
+  h1 {
+    text-align: center;
+    font-size: 1.7rem;
+    margin: 8px 0 4px;
+  }
+  .sub {
+    text-align: center;
+    color: var(--muted);
+    margin: 0 0 24px;
+    font-size: .95rem;
+  }
+  .hidden { display: none !important; }
+
+  /* ---- 카테고리 선택 화면 ---- */
+  .cat-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+  .cat-card {
+    background: var(--card);
+    border: none;
+    border-radius: 20px;
+    padding: 28px 16px;
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: var(--ink);
+    cursor: pointer;
+    box-shadow: var(--shadow);
+    transition: transform .12s ease, box-shadow .12s ease;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+  .cat-card .emoji { font-size: 2.6rem; line-height: 1; }
+  .cat-card:hover { transform: translateY(-4px); box-shadow: 0 16px 36px rgba(0,0,0,.16); }
+  .cat-card:active { transform: translateY(-1px); }
+
+  /* ---- 돌림판 화면 ---- */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 14px;
+  }
+  .back-btn {
+    background: none;
+    border: 1px solid #e5d5c5;
+    border-radius: 999px;
+    padding: 8px 14px;
+    cursor: pointer;
+    color: var(--muted);
+    font-size: .9rem;
+  }
+  .back-btn:hover { color: var(--ink); border-color: #cbb; }
+  .cat-title { font-weight: 800; font-size: 1.2rem; }
+
+  .wheel-wrap {
+    position: relative;
+    width: 100%;
+    max-width: 380px;
+    margin: 0 auto 8px;
+    aspect-ratio: 1 / 1;
+  }
+  canvas { width: 100%; height: 100%; display: block; }
+  .pointer {
+    position: absolute;
+    top: -6px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 0; height: 0;
+    border-left: 16px solid transparent;
+    border-right: 16px solid transparent;
+    border-top: 26px solid var(--accent-dark);
+    filter: drop-shadow(0 2px 2px rgba(0,0,0,.25));
+    z-index: 2;
+  }
+  .hub {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%,-50%);
+    width: 46px; height: 46px;
+    background: #fff;
+    border-radius: 50%;
+    box-shadow: 0 2px 8px rgba(0,0,0,.2);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 1.3rem;
+    z-index: 1;
+  }
+
+  .spin-btn {
+    display: block;
+    width: 100%;
+    max-width: 380px;
+    margin: 6px auto 4px;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 16px;
+    padding: 16px;
+    font-size: 1.2rem;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: var(--shadow);
+    transition: background .12s ease, transform .05s ease;
+  }
+  .spin-btn:hover:not(:disabled) { background: var(--accent-dark); }
+  .spin-btn:active:not(:disabled) { transform: scale(.99); }
+  .spin-btn:disabled { background: #d9ccc0; cursor: not-allowed; }
+
+  .result {
+    text-align: center;
+    min-height: 40px;
+    font-size: 1.35rem;
+    font-weight: 800;
+    margin: 12px 0 4px;
+    color: var(--accent-dark);
+  }
+  .result .name { color: var(--ink); }
+  .hint {
+    text-align: center;
+    color: var(--muted);
+    font-size: .9rem;
+    margin: 4px 0 16px;
+  }
+
+  /* ---- 메뉴 관리 패널 ---- */
+  .panel {
+    background: var(--card);
+    border-radius: 18px;
+    padding: 16px;
+    box-shadow: var(--shadow);
+  }
+  .panel h2 { margin: 0 0 12px; font-size: 1rem; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: #fff1e6;
+    border: 1px solid #ffd9bd;
+    border-radius: 999px;
+    padding: 6px 10px 6px 12px;
+    font-size: .92rem;
+  }
+  .chip button {
+    border: none;
+    background: #ffbfa0;
+    color: #7a3b1d;
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    cursor: pointer;
+    font-size: .8rem;
+    line-height: 1;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .chip button:hover { background: var(--accent); color: #fff; }
+  .add-row { display: flex; gap: 8px; }
+  .add-row input {
+    flex: 1;
+    border: 1px solid #e5d5c5;
+    border-radius: 12px;
+    padding: 10px 12px;
+    font-size: 1rem;
+    outline: none;
+  }
+  .add-row input:focus { border-color: var(--accent); }
+  .add-row button {
+    background: var(--ink);
+    color: #fff;
+    border: none;
+    border-radius: 12px;
+    padding: 0 18px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .add-row button:hover { background: #000; }
+  .empty-note { color: var(--muted); font-size: .9rem; margin-bottom: 12px; }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- 화면 1: 카테고리 선택 -->
+  <section id="screen-category">
+    <h1>오늘 저녁 뭐 먹지? 🎡</h1>
+    <p class="sub">어떤 종류가 당겨요? 하나 골라주세요.</p>
+    <div class="cat-grid" id="catGrid"></div>
+  </section>
+
+  <!-- 화면 2: 돌림판 -->
+  <section id="screen-wheel" class="hidden">
+    <div class="topbar">
+      <button class="back-btn" id="backBtn">← 다른 종류 고르기</button>
+      <span class="cat-title" id="catTitle"></span>
+    </div>
+
+    <div class="wheel-wrap">
+      <div class="pointer"></div>
+      <canvas id="wheel" width="760" height="760"></canvas>
+      <div class="hub">🍽️</div>
+    </div>
+
+    <button class="spin-btn" id="spinBtn">돌리기!</button>
+    <div class="result" id="result"></div>
+    <div class="hint" id="hint"></div>
+
+    <div class="panel">
+      <h2>메뉴 관리</h2>
+      <div id="emptyNote" class="empty-note hidden">메뉴가 2개 이상 있어야 돌릴 수 있어요.</div>
+      <div class="chips" id="chips"></div>
+      <div class="add-row">
+        <input type="text" id="menuInput" placeholder="메뉴 추가 (예: 김치찌개)" maxlength="20">
+        <button id="addBtn">추가</button>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  // ---- 카테고리 정의 & 기본 메뉴 ----
+  var CATEGORIES = [
+    { key: "korean",   label: "한식", emoji: "🍚" },
+    { key: "chinese",  label: "중식", emoji: "🥟" },
+    { key: "western",  label: "양식", emoji: "🍝" },
+    { key: "japanese", label: "일식", emoji: "🍣" }
+  ];
+
+  var DEFAULTS = {
+    korean:   ["김치찌개", "김밥", "비빔밥", "제육볶음", "삼겹살", "된장찌개", "떡볶이", "순두부찌개"],
+    chinese:  ["짜장면", "짬뽕", "탕수육", "마라탕", "볶음밥", "양장피", "깐풍기"],
+    western:  ["파스타", "피자", "스테이크", "리조또", "햄버거", "샐러드"],
+    japanese: ["초밥", "라멘", "돈카츠", "우동", "규동", "텐동", "카레"]
+  };
+
+  var SLICE_COLORS = [
+    "#ff9f68", "#ffd166", "#06d6a0", "#4cc9f0",
+    "#b892ff", "#ff8fab", "#8ac926", "#ffca3a",
+    "#4d96ff", "#ff6b6b"
+  ];
+
+  var STORAGE_KEY = "dinnerWheel:menus";
+
+  // ---- 상태 ----
+  var menus = loadMenus();
+  var currentCat = null;      // 현재 선택된 카테고리 key
+  var rotation = 0;           // 현재 회전각(라디안)
+  var spinning = false;
+
+  // ---- DOM 참조 ----
+  var screenCategory = document.getElementById("screen-category");
+  var screenWheel = document.getElementById("screen-wheel");
+  var catGrid = document.getElementById("catGrid");
+  var catTitle = document.getElementById("catTitle");
+  var backBtn = document.getElementById("backBtn");
+  var canvas = document.getElementById("wheel");
+  var ctx = canvas.getContext("2d");
+  var spinBtn = document.getElementById("spinBtn");
+  var resultEl = document.getElementById("result");
+  var hintEl = document.getElementById("hint");
+  var chipsEl = document.getElementById("chips");
+  var emptyNote = document.getElementById("emptyNote");
+  var menuInput = document.getElementById("menuInput");
+  var addBtn = document.getElementById("addBtn");
+
+  // ---- 저장/로드 ----
+  function loadMenus() {
+    var data = {};
+    var saved = null;
+    try { saved = JSON.parse(localStorage.getItem(STORAGE_KEY)); } catch (e) { saved = null; }
+    CATEGORIES.forEach(function (c) {
+      if (saved && Array.isArray(saved[c.key])) {
+        data[c.key] = saved[c.key].slice();
+      } else {
+        data[c.key] = DEFAULTS[c.key].slice();
+      }
+    });
+    return data;
+  }
+  function saveMenus() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(menus)); } catch (e) {}
+  }
+
+  // ---- 화면 1 구성 ----
+  function buildCategoryCards() {
+    catGrid.innerHTML = "";
+    CATEGORIES.forEach(function (c) {
+      var btn = document.createElement("button");
+      btn.className = "cat-card";
+      btn.innerHTML = '<span class="emoji">' + c.emoji + '</span><span>' + c.label + '</span>';
+      btn.addEventListener("click", function () { openCategory(c.key); });
+      catGrid.appendChild(btn);
+    });
+  }
+
+  function catByKey(key) {
+    for (var i = 0; i < CATEGORIES.length; i++) {
+      if (CATEGORIES[i].key === key) return CATEGORIES[i];
+    }
+    return null;
+  }
+
+  // ---- 화면 전환 ----
+  function openCategory(key) {
+    currentCat = key;
+    var c = catByKey(key);
+    catTitle.textContent = c.emoji + " " + c.label;
+    rotation = 0;
+    resultEl.innerHTML = "";
+    screenCategory.classList.add("hidden");
+    screenWheel.classList.remove("hidden");
+    renderChips();
+    drawWheel();
+    updateControls();
+  }
+  function backToCategory() {
+    if (spinning) return;
+    currentCat = null;
+    screenWheel.classList.add("hidden");
+    screenCategory.classList.remove("hidden");
+  }
+
+  // ---- 메뉴 목록(칩) 렌더 ----
+  function renderChips() {
+    var list = menus[currentCat];
+    chipsEl.innerHTML = "";
+    list.forEach(function (name, idx) {
+      var chip = document.createElement("span");
+      chip.className = "chip";
+      var text = document.createElement("span");
+      text.textContent = name;
+      var del = document.createElement("button");
+      del.textContent = "×";
+      del.title = "삭제";
+      del.addEventListener("click", function () { removeMenu(idx); });
+      chip.appendChild(text);
+      chip.appendChild(del);
+      chipsEl.appendChild(chip);
+    });
+  }
+
+  function addMenu() {
+    if (spinning) return;
+    var val = menuInput.value.trim();
+    if (!val) return;
+    var list = menus[currentCat];
+    if (list.indexOf(val) !== -1) {
+      menuInput.value = "";
+      return; // 중복 무시
+    }
+    list.push(val);
+    saveMenus();
+    menuInput.value = "";
+    renderChips();
+    drawWheel();
+    updateControls();
+  }
+
+  function removeMenu(idx) {
+    if (spinning) return;
+    menus[currentCat].splice(idx, 1);
+    saveMenus();
+    renderChips();
+    drawWheel();
+    updateControls();
+  }
+
+  // ---- 돌리기 가능 여부 / 안내 ----
+  function updateControls() {
+    var count = menus[currentCat].length;
+    var canSpin = count >= 2;
+    spinBtn.disabled = !canSpin || spinning;
+    emptyNote.classList.toggle("hidden", canSpin);
+    if (canSpin) {
+      hintEl.textContent = "";
+    } else {
+      hintEl.textContent = "";
+    }
+  }
+
+  // ---- 돌림판 그리기 ----
+  function drawWheel() {
+    var list = menus[currentCat];
+    var n = list.length;
+    var size = canvas.width;
+    var cx = size / 2, cy = size / 2, r = size / 2 - 8;
+
+    ctx.clearRect(0, 0, size, size);
+
+    if (n === 0) {
+      ctx.fillStyle = "#eee";
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fill();
+      return;
+    }
+
+    var arc = (Math.PI * 2) / n;
+    for (var i = 0; i < n; i++) {
+      var start = rotation + i * arc;
+      var end = start + arc;
+      // 부채꼴
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, r, start, end);
+      ctx.closePath();
+      ctx.fillStyle = SLICE_COLORS[i % SLICE_COLORS.length];
+      ctx.fill();
+      ctx.strokeStyle = "rgba(255,255,255,.7)";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+
+      // 텍스트
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(start + arc / 2);
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#333";
+      ctx.font = "bold " + Math.max(16, Math.min(30, 300 / n + 10)) + "px sans-serif";
+      var label = list[i];
+      if (label.length > 8) label = label.slice(0, 7) + "…";
+      ctx.fillText(label, r - 18, 6);
+      ctx.restore();
+    }
+
+    // 바깥 테두리
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(0,0,0,.08)";
+    ctx.lineWidth = 6;
+    ctx.stroke();
+  }
+
+  // ---- 회전 애니메이션 ----
+  function spin() {
+    var list = menus[currentCat];
+    if (spinning || list.length < 2) return;
+    spinning = true;
+    spinBtn.disabled = true;
+    resultEl.innerHTML = "";
+
+    var n = list.length;
+    var arc = (Math.PI * 2) / n;
+
+    // 랜덤 목표: 여러 바퀴 + 임의 각도
+    var extraTurns = 5 + Math.floor(Math.random() * 4); // 5~8바퀴
+    var target = rotation + extraTurns * Math.PI * 2 + Math.random() * Math.PI * 2;
+    var startRot = rotation;
+    var delta = target - startRot;
+    var duration = 4200 + Math.random() * 800; // ms
+    var startTime = null;
+
+    function easeOutCubic(t) { return 1 - Math.pow(1 - t, 3); }
+
+    function frame(now) {
+      if (startTime === null) startTime = now;
+      var elapsed = now - startTime;
+      var t = Math.min(elapsed / duration, 1);
+      rotation = startRot + delta * easeOutCubic(t);
+      drawWheel();
+      if (t < 1) {
+        requestAnimationFrame(frame);
+      } else {
+        rotation = target;
+        drawWheel();
+        finishSpin();
+      }
+    }
+    requestAnimationFrame(frame);
+  }
+
+  function finishSpin() {
+    var list = menus[currentCat];
+    var n = list.length;
+    var arc = (Math.PI * 2) / n;
+
+    // 화살표는 상단(12시). 캔버스 각도 0은 3시 방향, 시계방향 증가.
+    // 상단(12시)은 각도 -PI/2 (= 3/2 PI). 그 지점이 어느 슬라이스인지 계산.
+    var pointerAngle = (Math.PI * 3) / 2; // 270도, 12시 방향
+    // 슬라이스 i 는 [rotation + i*arc, rotation + (i+1)*arc] 를 차지.
+    var rel = (pointerAngle - rotation) % (Math.PI * 2);
+    if (rel < 0) rel += Math.PI * 2;
+    var index = Math.floor(rel / arc) % n;
+
+    var c = catByKey(currentCat);
+    var name = list[index];
+    resultEl.innerHTML = "오늘 저녁은 " + c.emoji + " <span class=\"name\">" + escapeHtml(name) + "</span>!";
+
+    spinning = false;
+    updateControls();
+  }
+
+  function escapeHtml(s) {
+    return s.replace(/[&<>"']/g, function (m) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m];
+    });
+  }
+
+  // ---- 이벤트 연결 ----
+  backBtn.addEventListener("click", backToCategory);
+  spinBtn.addEventListener("click", spin);
+  addBtn.addEventListener("click", addMenu);
+  menuInput.addEventListener("keydown", function (e) {
+    if (e.key === "Enter") addMenu();
+  });
+
+  // ---- 초기화 ----
+  buildCategoryCards();
+})();
+</script>
+</body>
+</html>
